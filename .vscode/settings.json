@@ -53,6 +53,10 @@
         "/^cd /workspaces/dcp-ws && git add -A && git status --short$/": {
             "approve": true,
             "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws && git commit -m \"Add bulk worker with scheduled and immediate jobs\"$/": {
+            "approve": true,
+            "matchCommandLine": true
         }
     }
 }
