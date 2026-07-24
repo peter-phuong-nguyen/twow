@@ -1,0 +1,58 @@
+{
+    "workbench.colorTheme": "Dark Modern",
+    "chat.tools.terminal.autoApprove": {
+        "pip": true,
+        "/^docker --version; winget --version; py --version; where\\.exe node; where\\.exe npm; where\\.exe python; where\\.exe pip$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^winget install -e --id Python\\.Python\\.3\\.11 --scope user --accept-package-agreements --accept-source-agreements --silent; winget install -e --id OpenJS\\.NodeJS\\.LTS --scope user --accept-package-agreements --accept-source-agreements --silent$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^& \"\\$env:LOCALAPPDATA\\\\Programs\\\\Python\\\\Python311\\\\python\\.exe\" -m pip install -r services/market-analytics/requirements\\.txt$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^& \"\\$env:LOCALAPPDATA\\\\Programs\\\\Python\\\\Python311\\\\python\\.exe\" -m uvicorn app\\.main:app --host 0\\.0\\.0\\.0 --port 8000$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^& \"\\$env:LOCALAPPDATA\\\\Programs\\\\Python\\\\Python311\\\\python\\.exe\" -m http\\.server 8081$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^Set-Location services/market-analytics; & \"\\$env:LOCALAPPDATA\\\\Programs\\\\Python\\\\Python311\\\\python\\.exe\" -m uvicorn app\\.main:app --host 0\\.0\\.0\\.0 --port 8000$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^ss -ltnp \\| grep -E ':8000\\|:8080\\|:8081' \\|\\| true$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && /usr/local/python/current/bin/python -m app\\.bulk_worker --once$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && \\./\\.venv/bin/python -m app\\.bulk_worker --once$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && \\./\\.venv/bin/python -m app\\.bulk_worker --help$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws && git init && git remote add origin https://github\\.com/peter-phuong-nguyen/twow\\.git && git remote -v$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^git config --global --add safe\\.directory /workspaces/dcp-ws && cd /workspaces/dcp-ws && git remote add origin https://github\\.com/peter-phuong-nguyen/twow\\.git 2>/dev/null \\|\\| true && git remote -v$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws && git add -A && git status --short$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

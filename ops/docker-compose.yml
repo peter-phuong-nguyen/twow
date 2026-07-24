@@ -1,0 +1,57 @@
+services:
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+
+  gateway:
+    build:
+      context: ../apps/api-gateway
+    env_file:
+      - ../.env
+    environment:
+      MARKET_ANALYTICS_URL: http://market-analytics:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - market-analytics
+
+  market-analytics:
+    build:
+      context: ../services/market-analytics
+    env_file:
+      - ../.env
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: market_analytics
+    expose:
+      - "8000"
+    depends_on:
+      - mongodb
+
+  bulk-worker:
+    build:
+      context: ../services/market-analytics
+    env_file:
+      - ../.env
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: market_analytics
+    command: ["python", "-m", "app.bulk_worker"]
+    depends_on:
+      - mongodb
+
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "8081:80"
+    volumes:
+      - ../frontend/web:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - gateway
+
+volumes:
+  mongodb-data:

@@ -1,0 +1,43 @@
+# Dependencies (Massive token drains)
+node_modules/
+bower_components/
+
+# Build and Output Directories
+dist/
+build/
+out/
+.next/
+.nuxt/
+bin/
+obj/
+
+# Cache, Log, and Temp Files
+.cache/
+.npm/
+logs/
+*.log
+.pnpm-store/
+
+# Version Control and IDE configurations
+.git/
+.svn/
+.idea/
+.vscode/
+
+# Media and Assets (Copilot cannot read raw images anyway)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.mp3
+*.flac
+*.aac
+*.ogg
+*.wma
+*.m4a

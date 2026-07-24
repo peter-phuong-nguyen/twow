@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "market-analytics",
+      "type": "shell",
+      "command": "python -m uvicorn app.main:app --reload --port 8000",
+      "options": {
+        "cwd": "${workspaceFolder}/services/market-analytics"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "api-gateway",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/apps/api-gateway"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "bulk-worker",
+      "type": "shell",
+      "command": "python -m app.bulk_worker",
+      "options": {
+        "cwd": "${workspaceFolder}/services/market-analytics"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

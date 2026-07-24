@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en" ng-app="marketDashboardApp">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Soi Gia Pho Wall</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body ng-controller="DashboardController as vm">
+    <div class="page-shell app-shell">
+      <header class="topbar app-header">
+        <div class="brand-block">
+          <span class="brand-mark">SP</span>
+          <div>
+            <p class="brand-label">Market Terminal</p>
+            <h1>Soi Gia Pho Wall</h1>
+          </div>
+        </div>
+
+        <div class="gex-statusbar" ng-if="vm.isPage('gex')">
+          <div class="status-left">Ngoài giờ giao dịch - dữ liệu phiên ThứTư 22/07</div>
+          <div class="status-center">
+            <span class="status-symbol">SPX</span>
+            <strong>7,500.85</strong>
+            <span class="status-change negative">-0.11%</span>
+            <span class="status-chip">AFTER</span>
+          </div>
+          <div class="status-right">
+            <button type="button" class="status-button guide">▶ VIDEO HƯỚNG DẪN</button>
+            <span class="status-age">AGE 5h17m · 4:05 PM EDT</span>
+            <button type="button" class="status-button methodology">METHODOLOGY</button>
+            <span class="status-dot"></span>
+          </div>
+        </div>
+
+        <div class="toolbar-actions">
+          <nav class="workspace-nav" aria-label="Workspace navigation">
+            <a href="#!/gex" class="nav-button" ng-class="{ 'active': vm.isPage('gex') }">GEX</a>
+            <a href="#!/fundamentals" class="nav-button" ng-class="{ 'active': vm.isPage('fundamentals') }">Fundamentals</a>
+          </nav>
+
+          <form class="toolbar-form" ng-submit="vm.loadCurrentView()">
+            <input type="text" ng-model="vm.filters.symbol" placeholder="Enter symbol" aria-label="Symbol" required />
+            <button type="submit" ng-disabled="vm.loading">{{ vm.loading ? 'Loading...' : 'Load' }}</button>
+          </form>
+
+          <div class="theme-toggle" role="group" aria-label="Theme mode">
+            <button type="button" class="theme-button" ng-class="{ 'active': vm.theme === 'light' }" ng-click="vm.setTheme('light')">Light</button>
+            <button type="button" class="theme-button" ng-class="{ 'active': vm.theme === 'dark' }" ng-click="vm.setTheme('dark')">Dark</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="app-body">
+        <div ng-view></div>
+      </main>
+
+      <footer class="app-footer">
+        <p>Data: Alpaca + yfinance. View: {{ vm.isPage('gex') ? 'GEX' : 'Fundamentals' }}.</p>
+      </footer>
+    </div>
+
+    <script type="text/ng-template" id="fundamentals-page.html">
+      <section class="stock-view fundamentals-page">
+        <section class="stock-card">
+          <div class="stock-header" ng-if="vm.series">
+            <div class="stock-identity">
+              <div class="stock-badge">{{ vm.series.symbol.slice(0, 2) }}</div>
+              <div>
+                <p class="company-name">{{ vm.getCompanyName(vm.series.symbol) }}</p>
+                <p class="ticker-line">{{ vm.series.symbol }} · {{ vm.series.timeframe }}</p>
+              </div>
+            </div>
+
+            <div class="price-strip">
+              <div>
+                <p class="price-value">{{ vm.getLastClose() | number:2 }}</p>
+                <p class="price-currency">USD</p>
+              </div>
+              <p class="price-change" ng-class="{ 'negative': vm.change.amount < 0 }">
+                {{ vm.change.amount >= 0 ? '+' : '' }}{{ vm.change.amount | number:2 }}
+                {{ vm.change.percent >= 0 ? '+' : '' }}{{ vm.change.percent | number:2 }}%
+                <span>1 day</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="range-tabs">
+            <button
+              type="button"
+              class="range-tab"
+              ng-repeat="range in vm.ranges"
+              ng-class="{ 'active': vm.activeRange.label === range.label }"
+              ng-click="vm.applyRange(range)"
+            >
+              {{ range.label }}
+            </button>
+          </div>
+
+          <div class="status-banner error" ng-if="vm.errorMessage">
+            {{ vm.errorMessage }}
+          </div>
+
+          <div class="chart-header" ng-if="vm.series">
+            <div>
+              <p class="eyebrow">Individual Stock</p>
+              <h2>{{ vm.getCompanyName(vm.series.symbol) }}</h2>
+            </div>
+            <div class="quote-pair" ng-if="vm.series.latest_quote">
+              <span>Bid {{ vm.series.latest_quote.bid_price | number:2 }}</span>
+              <span>Ask {{ vm.series.latest_quote.ask_price | number:2 }}</span>
+            </div>
+          </div>
+          <div class="chart-frame">
+            <canvas id="seriesChart" aria-label="Market price chart"></canvas>
+          </div>
+        </section>
+
+        <section class="details-section" ng-if="vm.series && vm.detailsSummary">
+          <aside class="details-rail">
+            <button type="button" class="rail-tab active">Stock Details</button>
+            <button type="button" class="rail-tab">AI Overview</button>
+            <button type="button" class="rail-tab">Short Interest</button>
+          </aside>
+
+          <div class="details-content">
+            <div class="details-toolbar" ng-if="vm.metricMode === 'basic'">
+              <div class="details-count">Showing {{ vm.activeMetricGroups.totalMetrics }} essential metrics of {{ vm.detailsSummary.totalMetrics }}</div>
+
+              <div class="mode-toggle">
+                <button type="button" class="mode-button" ng-class="{ 'active': vm.metricMode === 'basic' }" ng-click="vm.setMetricMode('basic')">Basic</button>
+                <button type="button" class="mode-button" ng-class="{ 'active': vm.metricMode === 'advanced' }" ng-click="vm.setMetricMode('advanced')">Advanced</button>
+              </div>
+            </div>
+
+            <div class="advanced-top" ng-if="vm.metricMode === 'advanced'">
+              <div class="advanced-segments">
+                <button type="button" class="segment-button active">Overview • Value • Earn</button>
+                <button type="button" class="segment-button">Margin • Trade • Perf</button>
+              </div>
+
+              <div class="mode-toggle">
+                <button type="button" class="mode-button" ng-class="{ 'active': vm.metricMode === 'basic' }" ng-click="vm.setMetricMode('basic')">Basic</button>
+                <button type="button" class="mode-button" ng-class="{ 'active': vm.metricMode === 'advanced' }" ng-click="vm.setMetricMode('advanced')">Advanced</button>
+              </div>
+            </div>
+
+            <div class="details-toolbar" ng-if="vm.metricMode === 'advanced'">
+              <div class="details-count">Showing {{ vm.activeMetricGroups.totalMetrics }} essential metrics of {{ vm.detailsSummary.totalMetrics }}</div>
+              <a href="#" class="show-all-link">Show all metrics</a>
+            </div>
+
+            <div class="advanced-shell" ng-class="{ 'basic-shell': vm.metricMode === 'basic' }">
+              <div class="metric-grid">
+                <section class="metric-panel" ng-repeat="group in vm.activeMetricGroups.groups track by group.title">
+                  <div class="metric-panel-header" ng-class="group.tone">
+                    <h3>{{ group.title }}</h3>
+                  </div>
+
+                  <div class="metric-row" ng-repeat="item in group.items track by item.label">
+                    <span class="metric-label">{{ item.label }}</span>
+                    <span class="metric-value" ng-class="{ 'positive': item.trend === 'up', 'negative': item.trend === 'down' }">
+                      <span class="metric-arrow" ng-if="item.trend" ng-class="item.trend"></span>
+                      {{ item.value }}
+                      <span class="metric-diff" ng-if="item.diffText">{{ item.diffText }}</span>
+                    </span>
+                  </div>
+                </section>
+              </div>
+
+              <aside class="news-shell" ng-if="vm.metricMode === 'advanced'">
+                <div class="news-main">
+                  <div class="news-header">Breaking News</div>
+
+                  <article class="news-card" ng-repeat="news in vm.newsItems track by news.title">
+                    <h4><span class="news-symbol">{{ news.symbol }}</span> {{ news.title }}</h4>
+                    <img ng-src="{{ news.image }}" alt="News image" />
+                    <p class="news-time">{{ news.time }}</p>
+                  </article>
+                </div>
+
+                <div class="news-rail">
+                  <button type="button" class="rail-tab active">Breaking News</button>
+                  <button type="button" class="rail-tab">Latest News</button>
+                  <button type="button" class="rail-tab">Analyst Ratings</button>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+      </section>
+    </script>
+
+    <script type="text/ng-template" id="gex-page.html">
+      <section class="gex-view gex-page">
+        <section class="gex-navrow">
+          <div class="gex-nav-group">
+            <span class="nav-chip label">MÃ</span>
+            <span class="nav-chip active">S&amp;P 500</span>
+            <span class="nav-chip">S&amp;P EQUITIES</span>
+            <span class="nav-chip label">GÓC NHÌN</span>
+            <span class="nav-chip active">ALL</span>
+            <span class="nav-chip">FUNDS</span>
+            <span class="nav-chip label">CHỈ SỐ</span>
+            <span class="nav-chip active">GEX</span>
+            <span class="nav-chip">NET OI</span>
+            <span class="nav-chip label">LOẠI</span>
+            <span class="nav-chip active">ALL</span>
+            <span class="nav-chip">MM</span>
+            <span class="nav-chip">FUNDS</span>
+            <span class="nav-chip">RETAIL</span>
+            <span class="toggle-chip on">0DTE</span>
+          </div>
+
+          <div class="gex-nav-stats">
+            <span class="stat-chip negative">CUM -8.7B</span>
+            <span class="stat-chip positive">HI +3.3B</span>
+            <span class="stat-chip negative">LO -8.7B</span>
+            <span class="stat-chip positive">EXP +0.64%</span>
+            <button type="button" class="icon-button">⎘</button>
+            <button type="button" class="icon-button">↻</button>
+          </div>
+        </section>
+
+        <section class="gex-workspace">
+          <div class="gex-map-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-eyebrow">TCPW GAMMA MAP</p>
+                <h2>GAMMA</h2>
+              </div>
+              <span class="subtle-chip">SPOT</span>
+            </div>
+
+            <div class="gamma-map">
+              <div class="gamma-grid"></div>
+              <div class="gamma-price-axis">
+                <span>7,700</span>
+                <span>7,600</span>
+                <span>7,500</span>
+                <span>7,400</span>
+              </div>
+              <div class="gamma-spot-line"></div>
+              <div class="gamma-spot-tag">SPOT 7,501.25</div>
+              <div class="gamma-watermark">TAP CHI PHO WALL</div>
+            </div>
+          </div>
+
+          <div class="gex-chart-panel">
+            <div class="panel-heading chart-panel-heading">
+              <div>
+                <p class="panel-eyebrow">TCPW FLOW</p>
+                <h2>Dòng lệnh - Thời gian</h2>
+              </div>
+              <div class="flow-legend">
+                <span class="legend-item green">Next C - 4.09B</span>
+                <span class="legend-item red">Next P - 4.57B</span>
+              </div>
+            </div>
+
+            <div class="flow-chart-wrap">
+              <div class="flow-background"></div>
+              <canvas id="flowChart" aria-label="Options flow chart"></canvas>
+              <div class="flow-overlay-label top">Implied +1D · 7540</div>
+              <div class="flow-overlay-label bottom">Implied -1D · 7445</div>
+            </div>
+          </div>
+
+          <aside class="gex-sidebar">
+            <div class="sidebar-card sidebar-header">
+              <div>
+                <div class="sidebar-title-row">
+                  <p class="panel-eyebrow">DÒNG LỆNH TCPW</p>
+                  <span class="live-pill">LIVE</span>
+                </div>
+                <h2>SPX</h2>
+              </div>
+              <button type="button" class="icon-button small">›</button>
+            </div>
+
+            <div class="sidebar-stats">
+              <div>
+                <span class="stat-label green">$20.77M</span>
+                <span class="stat-caption">MUA</span>
+              </div>
+              <div>
+                <span class="stat-label red">$43.97M</span>
+                <span class="stat-caption">BÁN</span>
+              </div>
+              <div>
+                <span class="stat-label">200</span>
+                <span class="stat-caption">LỆNH</span>
+              </div>
+            </div>
+
+            <div class="sidebar-filters">
+              <div class="chip-row">
+                <button type="button" class="mini-chip active">TẤT CẢ</button>
+                <button type="button" class="mini-chip">0DTE</button>
+                <button type="button" class="mini-chip">NGẮN</button>
+                <button type="button" class="mini-chip">DÀI</button>
+              </div>
+              <div class="chip-row">
+                <span class="filter-label">LOC</span>
+                <button type="button" class="mini-chip active">$100K</button>
+                <button type="button" class="mini-chip">$500K</button>
+                <button type="button" class="mini-chip">$1M</button>
+                <button type="button" class="mini-chip">SPR</button>
+              </div>
+            </div>
+
+            <div class="tape-list">
+              <article class="tape-row" ng-repeat="item in vm.optionsFlow.items track by item.time + item.contract">
+                <div class="tape-time">{{ item.time | date:'HH:mm:ss' }}</div>
+                <div class="tape-contract">
+                  <span class="side-pill" ng-class="item.side">{{ item.side | uppercase | limitTo: 1 }}</span>
+                  <div>
+                    <div class="contract-code">{{ item.contract }}</div>
+                    <div class="contract-sub">{{ item.expiration }} ET</div>
+                  </div>
+                </div>
+                <div class="tape-size">{{ item.size }}</div>
+                <div class="tape-premium" ng-class="item.side">{{ item.notionalText }}</div>
+                <div class="tape-flags">
+                  <span class="flag-tag" ng-if="item.tradeType === 'block'">BLK</span>
+                  <span class="flag-tag" ng-if="item.tradeType === 'sweep'">CRS</span>
+                </div>
+              </article>
+            </div>
+          </aside>
+        </section>
+      </section>
+    </script>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular-route.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="./app/fundamentals.js"></script>
+    <script src="./app/gex.js"></script>
+    <script src="./app/routes.js"></script>
+  </body>
+</html>
