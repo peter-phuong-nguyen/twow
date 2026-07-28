@@ -1,7 +1,7 @@
 import argparse
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
@@ -48,6 +48,14 @@ def _default_options_job(settings: Settings) -> dict[str, Any]:
         },
         "payload": {
             "symbols": ["SPX"],
+            "market_window_only": True,
+            "market_window": {
+                "timezone": "America/New_York",
+                "start": "08:00",
+                "end": "17:00",
+                "weekdays": [1, 2, 3, 4, 5],
+            },
+            "startup_run_if_in_window": True,
         },
         "created_at": _utc_now(),
         "updated_at": _utc_now(),
@@ -86,6 +94,41 @@ class BulkWorker:
         self.scheduler = BlockingScheduler(timezone=ZoneInfo("UTC"))
         self._job_fingerprints: dict[str, str] = {}
         self._run_on_startup_executed: set[str] = set()
+        self._startup_window_run_executed: set[str] = set()
+
+    def _parse_hhmm(self, value: str, fallback: time) -> time:
+        parts = value.split(":")
+        if len(parts) != 2:
+            return fallback
+
+        try:
+            hour = int(parts[0])
+            minute = int(parts[1])
+            if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+                return fallback
+            return time(hour=hour, minute=minute)
+        except ValueError:
+            return fallback
+
+    def _is_in_market_window(self, payload: dict[str, Any]) -> bool:
+        window_cfg = payload.get("market_window") if isinstance(payload.get("market_window"), dict) else {}
+
+        timezone_name = str(window_cfg.get("timezone") or "America/New_York")
+        local_now = datetime.now(ZoneInfo(timezone_name))
+
+        weekdays_raw = window_cfg.get("weekdays")
+        weekdays = weekdays_raw if isinstance(weekdays_raw, list) else [1, 2, 3, 4, 5]
+        weekdays_set = {int(day) for day in weekdays if isinstance(day, int) or str(day).isdigit()}
+        if local_now.isoweekday() not in weekdays_set:
+            return False
+
+        start_str = str(window_cfg.get("start") or "08:00")
+        end_str = str(window_cfg.get("end") or "17:00")
+        start_at = self._parse_hhmm(start_str, time(hour=8, minute=0))
+        end_at = self._parse_hhmm(end_str, time(hour=17, minute=0))
+
+        now_t = local_now.time().replace(second=0, microsecond=0)
+        return start_at <= now_t <= end_at
 
     def _job_type(self, job_doc: dict[str, Any]) -> str:
         raw = str(job_doc.get("job_type") or JOB_TYPE_SCHEDULED).strip().lower()
@@ -154,8 +197,33 @@ class BulkWorker:
             "timezone": str(job_doc.get("timezone") or "America/New_York"),
             "run_on_startup": bool(job_doc.get("run_on_startup", False)),
             "trigger": job_doc.get("trigger") or {},
+            "payload": job_doc.get("payload") or {},
         }
         return json.dumps(relevant, sort_keys=True, default=str)
+
+    def _run_market_window_startup_jobs(self, docs: list[dict[str, Any]]) -> None:
+        for doc in docs:
+            if self._job_type(doc) != JOB_TYPE_SCHEDULED:
+                continue
+
+            payload = doc.get("payload") if isinstance(doc.get("payload"), dict) else {}
+            if not bool(payload.get("market_window_only", False)):
+                continue
+
+            if not bool(payload.get("startup_run_if_in_window", False)):
+                continue
+
+            job_id = str(doc["_id"])
+            if job_id in self._startup_window_run_executed:
+                continue
+
+            self._startup_window_run_executed.add(job_id)
+            if self._is_in_market_window(payload):
+                LOGGER.info(
+                    "Startup catch-up: running scheduled job '%s' because current time is in market window.",
+                    doc.get("name"),
+                )
+                self.run_job(job_id)
 
     def _handle_options_raw_fetch(self, payload: dict[str, Any]) -> None:
         symbols = payload.get("symbols") if isinstance(payload.get("symbols"), list) else None
@@ -293,6 +361,10 @@ class BulkWorker:
         handler = self._handler_for_kind(kind)
         payload = job_doc.get("payload") if isinstance(job_doc.get("payload"), dict) else {}
 
+        if job_type == JOB_TYPE_SCHEDULED and bool(payload.get("market_window_only", False)) and not self._is_in_market_window(payload):
+            LOGGER.info("Skipping scheduled job %s outside configured market window.", job_doc.get("name"))
+            return
+
         if not handler:
             started = _utc_now()
             finished = _utc_now()
@@ -340,12 +412,14 @@ class BulkWorker:
         self.ensure_bootstrap_jobs()
 
         docs = list(self.jobs_collection.find({}))
+        self._run_market_window_startup_jobs(docs)
         expected_scheduler_ids: set[str] = set()
 
         for doc in docs:
             job_id = str(doc["_id"])
             scheduler_id = f"queued-job-{job_id}"
             job_type = self._job_type(doc)
+            doc_payload = doc.get("payload") if isinstance(doc.get("payload"), dict) else {}
 
             if not bool(doc.get("enabled", True)):
                 if self.scheduler.get_job(scheduler_id):
@@ -396,13 +470,13 @@ class BulkWorker:
 
     def start(self) -> None:
         poll_seconds = max(10, int(self.settings.bulk_worker_sync_seconds))
+        self.safe_sync_jobs_from_collection()
         self.scheduler.add_job(
             self.safe_sync_jobs_from_collection,
             trigger=IntervalTrigger(seconds=poll_seconds),
             id="queued-jobs-sync",
             replace_existing=True,
         )
-        self.safe_sync_jobs_from_collection()
         LOGGER.info(
             "Bulk worker started. Sync every %s second(s). Mongo: %s / DB: %s / Collection: %s",
             poll_seconds,

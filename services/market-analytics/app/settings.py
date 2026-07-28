@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     apca_api_key_id: str = ""
     apca_api_secret_key: str = ""
     alpaca_data_base_url: str = "https://data.alpaca.markets"
+    options_time_sales_base_url: str = "https://alpaca.markets"
+    options_time_sales_path: str = "/v1beta1/options/trades"
     market_service_port: int = 8000
     default_timeframe: str = "1Min"
     default_limit: int = 120
@@ -22,6 +24,9 @@ class Settings(BaseSettings):
     mongodb_database: str = "market_analytics"
     options_cron_symbols: str = "SPX"
     options_cron_interval_minutes: int = 1
+    options_cron_trade_limit: int = 10000
+    options_cron_max_pages: int = 5
+    options_cron_cleanup_retention_days: int = 7
     bulk_worker_jobs_collection: str = "queued_jobs"
     bulk_worker_runs_collection: str = "queued_job_runs"
     bulk_worker_sync_seconds: int = 30

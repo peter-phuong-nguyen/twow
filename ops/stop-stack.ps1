@@ -1,5 +1,6 @@
 param(
-    [switch]$RemoveVolumes
+    [switch]$RemoveVolumes,
+    [switch]$ForceContainerStop
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,8 +47,11 @@ function Test-DockerReady {
 
 $dockerExe = Resolve-DockerExe
 $dockerReady = Test-DockerReady -DockerExe $dockerExe
+$runningInVSCode = [bool]$env:VSCODE_PID
 
-if ($dockerReady) {
+if ($runningInVSCode -and -not $ForceContainerStop) {
+    Write-Host "VS Code session detected. Skipping container stop to keep Docker running across reloads."
+} elseif ($dockerReady) {
     Write-Host "Stopping containerized stack..."
     & $stopAllPath -RemoveVolumes:$RemoveVolumes
 } else {

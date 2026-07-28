@@ -103,3 +103,32 @@ class OptionsFlowResponse(BaseModel):
     summary: OptionsFlowSummary
     items: list[OptionsFlowItem]
     chart_points: list[OptionsFlowPoint]
+
+
+class RawOptionItem(BaseModel):
+    option_symbol: str
+    underlying_symbol: str
+    fetched_at: str
+    quote_timestamp: str | None = None
+    trade_timestamp: str | None = None
+    bid_price: float | None = None
+    ask_price: float | None = None
+    last_price: float | None = None
+    trade_size: int | None = None
+    minute_close: float | None = None
+    day_close: float | None = None
+    minute_timestamp: str | None = None
+    day_timestamp: str | None = None
+
+
+class RawOptionsListResponse(BaseModel):
+    symbol: str
+    collection: str
+    limit: int
+    updated_at: str
+    items: list[RawOptionItem]
+
+
+class RawOptionSymbolsResponse(BaseModel):
+    collection: str
+    symbols: list[str]

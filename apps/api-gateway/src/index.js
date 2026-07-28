@@ -2,7 +2,13 @@ const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const { config, validateConfig } = require("./config");
-const { getMarketSeries, getMarketFundamentals, getMarketOptionsFlow } = require("./marketServiceClient");
+const {
+  getMarketSeries,
+  getMarketFundamentals,
+  getMarketOptionsFlow,
+  getRawOptionsSymbols,
+  getRawOptions
+} = require("./marketServiceClient");
 
 validateConfig();
 
@@ -99,6 +105,44 @@ app.get("/api/v1/market/options-flow", async (request, response) => {
     const statusCode = error.statusCode || 502;
     return response.status(statusCode).json({
       detail: error.message || "Unable to retrieve options flow."
+    });
+  }
+});
+
+app.get("/api/v1/market/options-raw/symbols", async (request, response) => {
+  try {
+    const payload = await getRawOptionsSymbols({
+      date: request.query.date
+    });
+
+    return response.json(payload);
+  } catch (error) {
+    const statusCode = error.statusCode || 502;
+    return response.status(statusCode).json({
+      detail: error.message || "Unable to retrieve raw options symbols."
+    });
+  }
+});
+
+app.get("/api/v1/market/options-raw", async (request, response) => {
+  const symbol = (request.query.symbol || "").trim();
+
+  if (!symbol) {
+    return response.status(400).json({ detail: "Query parameter 'symbol' is required." });
+  }
+
+  try {
+    const payload = await getRawOptions({
+      symbol,
+      date: request.query.date,
+      limit: request.query.limit
+    });
+
+    return response.json(payload);
+  } catch (error) {
+    const statusCode = error.statusCode || 502;
+    return response.status(statusCode).json({
+      detail: error.message || "Unable to retrieve raw options."
     });
   }
 });

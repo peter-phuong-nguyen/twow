@@ -4,11 +4,13 @@ import random
 import statistics
 from datetime import UTC, datetime, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import httpx
 import yfinance as yf
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pymongo import MongoClient
 
 from .models import (
     LatestQuote,
@@ -16,6 +18,9 @@ from .models import (
     MarketSeriesResponse,
     MetricGroup,
     MetricItem,
+    RawOptionItem,
+    RawOptionSymbolsResponse,
+    RawOptionsListResponse,
     OptionsFlowItem,
     OptionsFlowPoint,
     OptionsFlowResponse,
@@ -37,6 +42,7 @@ app.add_middleware(
 
 _FUNDAMENTALS_CACHE: dict[str, tuple[datetime, list[MetricGroup]]] = {}
 _FUNDAMENTALS_CACHE_TTL_SECONDS = 300
+_EDT_TZ = ZoneInfo("America/New_York")
 
 
 def _has_alpaca_credentials() -> bool:
@@ -155,6 +161,46 @@ def _format_date_from_unix(value: int | float | None) -> str | None:
     except (TypeError, ValueError, OSError):
         return None
     return dt.strftime("%b %d, %Y")
+
+
+def _raw_collection_name_for_date(date_value: str | None) -> str:
+    if date_value:
+        try:
+            parsed = datetime.strptime(date_value, "%Y-%m-%d")
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail="date must use YYYY-MM-DD format") from error
+    else:
+        parsed = datetime.now(_EDT_TZ)
+
+    return f"raw_options_{parsed.strftime('%Y_%m_%d')}"
+
+
+def _serialize_raw_option_item(doc: dict) -> RawOptionItem:
+    latest_quote = doc.get("latestQuote") or {}
+    latest_trade = doc.get("latestTrade") or {}
+    minute_bar = doc.get("minuteBar") or {}
+    daily_bar = doc.get("dailyBar") or {}
+    fetched_at = doc.get("fetched_at")
+    if isinstance(fetched_at, datetime):
+        fetched_at_text = fetched_at.isoformat()
+    else:
+        fetched_at_text = str(fetched_at or "")
+
+    return RawOptionItem(
+        option_symbol=str(doc.get("option_symbol") or ""),
+        underlying_symbol=str(doc.get("underlying_symbol") or ""),
+        fetched_at=fetched_at_text,
+        quote_timestamp=latest_quote.get("t"),
+        trade_timestamp=latest_trade.get("t"),
+        bid_price=_to_float(latest_quote.get("bp")),
+        ask_price=_to_float(latest_quote.get("ap")),
+        last_price=_to_float(latest_trade.get("p")),
+        trade_size=int(latest_trade.get("s")) if latest_trade.get("s") is not None else None,
+        minute_close=_to_float(minute_bar.get("c")),
+        day_close=_to_float(daily_bar.get("c")),
+        minute_timestamp=minute_bar.get("t"),
+        day_timestamp=daily_bar.get("t"),
+    )
 
 
 def _to_float(value: object) -> float | None:
@@ -934,3 +980,74 @@ async def market_fundamentals(
         total_metrics=sum(len(group.items) for group in yf_groups),
         groups=yf_groups,
     )
+
+
+@app.get("/v1/market/options-raw/symbols", response_model=RawOptionSymbolsResponse)
+async def market_raw_option_symbols(
+    date: str | None = Query(default=None),
+) -> RawOptionSymbolsResponse:
+    collection_name = _raw_collection_name_for_date(date)
+    mongo = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=5000)
+
+    try:
+        db = mongo[settings.mongodb_database]
+        if collection_name not in db.list_collection_names():
+            fallback = sorted({value.strip().upper() for value in settings.options_cron_symbols.split(",") if value.strip()})
+            return RawOptionSymbolsResponse(collection=collection_name, symbols=fallback)
+
+        symbols = db[collection_name].distinct("underlying_symbol")
+        normalized = sorted({str(symbol).strip().upper() for symbol in symbols if str(symbol).strip()})
+        return RawOptionSymbolsResponse(collection=collection_name, symbols=normalized)
+    finally:
+        mongo.close()
+
+
+@app.get("/v1/market/options-raw", response_model=RawOptionsListResponse)
+async def market_raw_options(
+    symbol: str = Query(min_length=1),
+    date: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> RawOptionsListResponse:
+    upper_symbol = symbol.upper()
+    collection_name = _raw_collection_name_for_date(date)
+    mongo = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=5000)
+
+    try:
+        db = mongo[settings.mongodb_database]
+        if collection_name not in db.list_collection_names():
+            return RawOptionsListResponse(
+                symbol=upper_symbol,
+                collection=collection_name,
+                limit=limit,
+                updated_at=datetime.now(UTC).isoformat(),
+                items=[],
+            )
+
+        cursor = (
+            db[collection_name]
+            .find(
+                {"underlying_symbol": upper_symbol},
+                {
+                    "option_symbol": 1,
+                    "underlying_symbol": 1,
+                    "fetched_at": 1,
+                    "latestQuote": 1,
+                    "latestTrade": 1,
+                    "minuteBar": 1,
+                    "dailyBar": 1,
+                },
+            )
+            .sort("fetched_at", -1)
+            .limit(limit)
+        )
+
+        items = [_serialize_raw_option_item(document) for document in cursor]
+        return RawOptionsListResponse(
+            symbol=upper_symbol,
+            collection=collection_name,
+            limit=limit,
+            updated_at=datetime.now(UTC).isoformat(),
+            items=items,
+        )
+    finally:
+        mongo.close()

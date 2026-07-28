@@ -40,6 +40,7 @@
           <nav class="workspace-nav" aria-label="Workspace navigation">
             <a href="#!/gex" class="nav-button" ng-class="{ 'active': vm.isPage('gex') }">GEX</a>
             <a href="#!/fundamentals" class="nav-button" ng-class="{ 'active': vm.isPage('fundamentals') }">Fundamentals</a>
+            <a href="#!/options-raw" class="nav-button" ng-class="{ 'active': vm.isPage('options-raw') }">Raw Options</a>
           </nav>
 
           <form class="toolbar-form" ng-submit="vm.loadCurrentView()">
@@ -59,7 +60,7 @@
       </main>
 
       <footer class="app-footer">
-        <p>Data: Alpaca + yfinance. View: {{ vm.isPage('gex') ? 'GEX' : 'Fundamentals' }}.</p>
+        <p>Data: Alpaca + yfinance. View: {{ vm.isPage('gex') ? 'GEX' : (vm.isPage('fundamentals') ? 'Fundamentals' : 'Raw Options') }}.</p>
       </footer>
     </div>
 
@@ -194,6 +195,119 @@
       </section>
     </script>
 
+    <script type="text/ng-template" id="options-raw-page.html">
+      <section class="raw-tape-page">
+        <aside class="raw-tape-panel">
+          <div class="sidebar-card sidebar-header">
+            <div>
+              <div class="sidebar-title-row">
+                <p class="panel-eyebrow">DÒNG LỆNH TWOW</p>
+                <select class="raw-symbol-select" ng-model="vm.rawOptions.selectedSymbol" ng-options="symbol for symbol in vm.rawOptions.symbols" ng-change="vm.changeRawSymbol()"></select>
+                <button
+                  type="button"
+                  class="live-pill"
+                  ng-click="vm.toggleRawStream()"
+                  ng-attr-title="{{ vm.rawOptions.streamEnabled ? 'LIVE mode: fetch current day data' : 'STOP mode: fetch previous day data' }}"
+                >
+                  {{ vm.rawOptions.streamEnabled ? 'LIVE' : 'STOP' }}
+                </button>
+              </div>
+              <h2>{{ vm.rawOptions.selectedSymbol }}</h2>
+              <p class="raw-options-subline">{{ vm.rawOptions.collection || 'n/a' }} · {{ vm.formatEt(vm.rawOptions.updatedAt, 'datetime') }}</p>
+            </div>
+            <button type="button" class="icon-button small" ng-click="vm.loadRawOptions(true)">↻</button>
+          </div>
+
+          <div class="sidebar-stats">
+            <div>
+              <span class="stat-label green">{{ vm.formatCompactNotional(vm.rawOptions.summary.buyNotional) }}</span>
+              <span class="stat-caption">MUA</span>
+            </div>
+            <div>
+              <span class="stat-label red">{{ vm.formatCompactNotional(vm.rawOptions.summary.sellNotional) }}</span>
+              <span class="stat-caption">BÁN</span>
+            </div>
+            <div>
+              <span class="stat-label">{{ vm.rawOptions.summary.totalRows }}</span>
+              <span class="stat-caption">LỆNH</span>
+            </div>
+          </div>
+
+          <div class="sidebar-filters">
+            <div class="chip-row">
+              <span class="filter-label">KỲ HẠN</span>
+              <button
+                type="button"
+                class="mini-chip"
+                ng-repeat="item in vm.rawExpirationFilters"
+                ng-class="{ 'active': vm.rawOptions.filters.expiration === item.value }"
+                ng-click="vm.setRawExpiration(item.value)"
+              >{{ item.label }}</button>
+            </div>
+
+            <div class="chip-row">
+              <span class="filter-label">LỌC</span>
+              <button
+                type="button"
+                class="mini-chip"
+                ng-repeat="item in vm.rawPremiumFilters"
+                ng-class="{ 'active': vm.rawOptions.filters.premium === item.value }"
+                ng-click="vm.setRawPremium(item.value)"
+              >{{ item.label }}</button>
+            </div>
+
+            <div class="raw-inline-controls">
+              <input type="date" ng-model="vm.rawOptions.date" ng-change="vm.loadRawOptions(true)" />
+              <input type="number" min="20" max="500" step="10" ng-model="vm.rawOptions.limit" ng-change="vm.loadRawOptions(false)" />
+              <button
+                type="button"
+                class="mini-chip"
+                ng-class="{ 'active': vm.rawOptions.streamEnabled }"
+                ng-click="vm.toggleRawStream()"
+                ng-attr-title="{{ vm.rawOptions.streamEnabled ? 'LIVE mode: fetch current day data' : 'STOP mode: fetch previous day data' }}"
+              >
+                {{ vm.rawOptions.streamEnabled ? 'LIVE (TODAY)' : 'STOP (PREV DAY)' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="status-banner error" ng-if="vm.rawOptions.errorMessage">
+            {{ vm.rawOptions.errorMessage }}
+          </div>
+
+          <div class="raw-tape-columns">
+            <span>TIME (ET)</span>
+            <span>TYPE</span>
+            <span>SIZE</span>
+            <span>PREM</span>
+            <span>FLAGS</span>
+          </div>
+
+          <div class="raw-tape-list">
+            <article class="raw-tape-row" ng-repeat="row in vm.rawOptions.items track by row.optionSymbol + row.fetchedAt + $index">
+              <div class="raw-tape-time">{{ vm.formatEt(row.fetchedAt, 'clock') }}</div>
+              <div class="raw-tape-contract">
+                <span class="side-pill" ng-class="row.sideClass">{{ row.sideFlag }}</span>
+                <div>
+                  <div class="raw-contract-code" ng-class="row.sideClass">{{ row.contractCode }}</div>
+                  <div class="raw-contract-sub">{{ row.expirationShort }} ET</div>
+                </div>
+              </div>
+              <div class="raw-tape-size">{{ row.tradeSize === null || row.tradeSize === undefined ? '-' : row.tradeSize }}</div>
+              <div class="raw-tape-premium" ng-class="row.sideClass">{{ row.notionalText }}</div>
+              <div class="raw-tape-flags">
+                <span class="flag-tag" ng-repeat="flag in row.flags track by $index">{{ flag }}</span>
+              </div>
+            </article>
+
+            <article class="raw-tape-row" ng-if="!vm.rawOptions.loading && !vm.rawOptions.items.length">
+              <div class="raw-empty" style="grid-column: 1 / -1;">No records matched the selected filters.</div>
+            </article>
+          </div>
+        </aside>
+      </section>
+    </script>
+
     <script type="text/ng-template" id="gex-page.html">
       <section class="gex-view gex-page">
         <section class="gex-navrow">
@@ -229,7 +343,7 @@
           <div class="gex-map-panel">
             <div class="panel-heading">
               <div>
-                <p class="panel-eyebrow">TCPW GAMMA MAP</p>
+                <p class="panel-eyebrow">TWOW GAMMA MAP</p>
                 <h2>GAMMA</h2>
               </div>
               <span class="subtle-chip">SPOT</span>
@@ -252,7 +366,7 @@
           <div class="gex-chart-panel">
             <div class="panel-heading chart-panel-heading">
               <div>
-                <p class="panel-eyebrow">TCPW FLOW</p>
+                <p class="panel-eyebrow">TWOW FLOW</p>
                 <h2>Dòng lệnh - Thời gian</h2>
               </div>
               <div class="flow-legend">
@@ -273,7 +387,7 @@
             <div class="sidebar-card sidebar-header">
               <div>
                 <div class="sidebar-title-row">
-                  <p class="panel-eyebrow">DÒNG LỆNH TCPW</p>
+                  <p class="panel-eyebrow">DÒNG LỆNH TWOW</p>
                   <span class="live-pill">LIVE</span>
                 </div>
                 <h2>SPX</h2>
@@ -340,6 +454,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="./app/fundamentals.js"></script>
     <script src="./app/gex.js"></script>
+    <script src="./app/optionsRaw.js?v=20260728b"></script>
     <script src="./app/routes.js"></script>
   </body>
 </html>

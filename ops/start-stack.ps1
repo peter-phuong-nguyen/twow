@@ -2,7 +2,9 @@ param(
     [switch]$Build,
     [switch]$Foreground,
     [switch]$RunCronOnce,
-    [switch]$TryInstallDocker = $true
+    [switch]$TryInstallDocker = $true,
+    [int]$DockerStartupTimeoutSeconds = 120,
+    [int]$DockerStartupPollSeconds = 2
 )
 
 $ErrorActionPreference = "Stop"
@@ -96,6 +98,32 @@ function Start-DockerDesktopApp {
     Write-Warning "Docker Desktop executable not found at expected location."
 }
 
+function Wait-DockerReady {
+    param(
+        [string]$DockerExe,
+        [int]$TimeoutSeconds,
+        [int]$PollSeconds
+    )
+
+    if (-not $DockerExe) {
+        return $false
+    }
+
+    $timeoutSeconds = [Math]::Max($TimeoutSeconds, 5)
+    $pollSeconds = [Math]::Max($PollSeconds, 1)
+    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+
+    while ((Get-Date) -lt $deadline) {
+        if (Test-DockerReady -DockerExe $DockerExe) {
+            return $true
+        }
+
+        Start-Sleep -Seconds $pollSeconds
+    }
+
+    return (Test-DockerReady -DockerExe $DockerExe)
+}
+
 $dockerExe = Resolve-DockerExe
 $dockerReady = Test-DockerReady -DockerExe $dockerExe
 $virtualizationReady = Test-VirtualizationPrerequisites
@@ -115,7 +143,8 @@ if (-not $dockerReady -and $TryInstallDocker -and -not $dockerExe) {
 
 if (-not $dockerReady -and $dockerExe) {
     Start-DockerDesktopApp
-    $dockerReady = Test-DockerReady -DockerExe $dockerExe
+    Write-Host "Waiting for Docker to become ready (timeout: ${DockerStartupTimeoutSeconds}s)..."
+    $dockerReady = Wait-DockerReady -DockerExe $dockerExe -TimeoutSeconds $DockerStartupTimeoutSeconds -PollSeconds $DockerStartupPollSeconds
 }
 
 if ($dockerReady) {

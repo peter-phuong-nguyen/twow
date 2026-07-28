@@ -17,6 +17,9 @@
       .when("/fundamentals", {
         templateUrl: "fundamentals-page.html"
       })
+      .when("/options-raw", {
+        templateUrl: "options-raw-page.html"
+      })
       .otherwise({
         redirectTo: "/gex"
       });
@@ -34,7 +37,14 @@
     vm.theme = getPreferredTheme();
 
     vm.goToPage = function goToPage(page) {
-      var normalized = page === "fundamentals" ? "fundamentals" : "gex";
+      var normalized = "gex";
+
+      if (page === "fundamentals") {
+        normalized = "fundamentals";
+      }
+      if (page === "options-raw") {
+        normalized = "options-raw";
+      }
 
       if (vm.activePage === normalized) {
         return;
@@ -52,6 +62,13 @@
       if (vm.activePage === "gex") {
         if (typeof vm.loadOptionsFlow === "function") {
           vm.loadOptionsFlow();
+        }
+        return;
+      }
+
+      if (vm.activePage === "options-raw") {
+        if (typeof vm.loadRawOptions === "function") {
+          vm.loadRawOptions();
         }
         return;
       }
@@ -110,6 +127,11 @@
         return;
       }
 
+      if (path === "/options-raw") {
+        vm.activePage = "options-raw";
+        return;
+      }
+
       vm.activePage = "gex";
     }
 
@@ -142,6 +164,10 @@
       window.registerGexPage(vm, $scope, {
         getThemeVar: getThemeVar
       });
+    }
+
+    if (typeof window.registerRawOptionsPage === "function") {
+      window.registerRawOptionsPage(vm, $scope);
     }
 
     applyTheme(vm.theme);

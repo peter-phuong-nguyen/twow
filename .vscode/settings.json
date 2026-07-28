@@ -57,6 +57,34 @@
         "/^cd /workspaces/dcp-ws && git commit -m \"Add bulk worker with scheduled and immediate jobs\"$/": {
             "approve": true,
             "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && /workspaces/dcp-ws/\\.venv/bin/python -m app\\.bulk_worker$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^powershell -NoProfile -ExecutionPolicy Bypass -File \\.\\\\ops\\\\stop-local-stack\\.ps1$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^npx @devcontainers/cli --version$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^npx @devcontainers/cli up --workspace-folder \\. --remove-existing-container --log-level info$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^if \\(Test-Path 'C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop\\.exe'\\) \\{ Start-Process 'C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop\\.exe'; 'Docker Desktop launch requested\\.' \\} else \\{ 'Docker Desktop executable not found at expected path\\.' \\}; docker version$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^wsl --status$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^powershell -NoProfile -ExecutionPolicy Bypass -File \\.devcontainer/wait-for-docker\\.ps1 -TimeoutSeconds 8 -PollSeconds 1$/": {
+            "approve": true,
+            "matchCommandLine": true
         }
     }
 }
