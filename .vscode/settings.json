@@ -85,6 +85,26 @@
         "/^powershell -NoProfile -ExecutionPolicy Bypass -File \\.devcontainer/wait-for-docker\\.ps1 -TimeoutSeconds 8 -PollSeconds 1$/": {
             "approve": true,
             "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws && /workspaces/dcp-ws/\\.venv/bin/python -m py_compile services/market-analytics/app/options_raw_cron\\.py services/market-analytics/app/settings\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws && /workspaces/dcp-ws/\\.venv/bin/python - <<'PY'\nimport importlib\nfor mod in \\['websockets', 'services\\.market-analytics\\.app\\.options_raw_cron'\\.replace\\('-', '_'\\)\\]:\n    try:\n        importlib\\.import_module\\(mod\\)\n        print\\('ok', mod\\)\n    except Exception as e:\n        print\\('err', mod, e\\)\nPY$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && \\./\\.venv/bin/python -m uvicorn app\\.main:app --reload --port 8000$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && \\./\\.venv/bin/python -m app\\.bulk_worker$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd /workspaces/dcp-ws/services/market-analytics && \\./\\.venv/bin/pip install -r requirements\\.txt$/": {
+            "approve": true,
+            "matchCommandLine": true
         }
     }
 }

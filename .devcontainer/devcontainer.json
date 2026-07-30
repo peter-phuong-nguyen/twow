@@ -1,7 +1,7 @@
 {
   "name": "dcp-ws-dev",
   "shutdownAction": "none",
-  "initializeCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File .devcontainer/wait-for-docker.ps1 -TimeoutSeconds 180 -PollSeconds 2",
+  "initializeCommand": "bash .devcontainer/wait-for-docker.sh --timeout-seconds 180 --poll-seconds 2",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     "ghcr.io/devcontainers/features/node:1": {

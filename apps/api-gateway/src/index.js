@@ -14,7 +14,7 @@ validateConfig();
 
 const app = express();
 
-app.use(cors({ origin: config.corsOrigin === "*" ? true : config.corsOrigin }));
+app.use(cors({ origin: true }));
 app.use(express.json());
 app.use(morgan("dev"));
 

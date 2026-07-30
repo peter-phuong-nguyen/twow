@@ -2,6 +2,8 @@
 
 This project includes a dev container that installs dependencies once and starts all local servers whenever the container starts.
 
+Before the container starts, `.devcontainer/wait-for-docker.sh` runs on the host and waits for Docker to be ready. If Docker is not running, it attempts to start Docker automatically.
+
 ## What starts automatically
 
 - `mongodb` on port `27017` (via `docker compose`) when Docker is available

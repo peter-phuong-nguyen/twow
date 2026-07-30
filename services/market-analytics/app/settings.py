@@ -13,8 +13,12 @@ class Settings(BaseSettings):
     apca_api_key_id: str = ""
     apca_api_secret_key: str = ""
     alpaca_data_base_url: str = "https://data.alpaca.markets"
-    options_time_sales_base_url: str = "https://alpaca.markets"
-    options_time_sales_path: str = "/v1beta1/options/trades"
+    options_time_sales_base_url: str = "https://data.alpaca.markets"
+    options_time_sales_path: str = "/v1beta1/options/snapshots"
+    options_data_pull_mode: str = "websocket"
+    options_stream_feed: str = "indicative"
+    options_stream_url: str = "wss://stream.data.alpaca.markets/v1beta1/indicative"
+    options_stream_capture_seconds: int = 50
     market_service_port: int = 8000
     default_timeframe: str = "1Min"
     default_limit: int = 120

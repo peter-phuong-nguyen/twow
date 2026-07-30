@@ -21,8 +21,6 @@ IMMEDIATE_STATE_PENDING = "pending"
 IMMEDIATE_STATE_RUNNING = "running"
 IMMEDIATE_STATE_COMPLETED = "completed"
 IMMEDIATE_STATE_FAILED = "failed"
-
-
 def _setup_logging() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -35,6 +33,12 @@ def _utc_now() -> datetime:
 
 
 def _default_options_job(settings: Settings) -> dict[str, Any]:
+    configured_symbols = [
+        symbol.strip().upper()
+        for symbol in settings.options_cron_symbols.split(",")
+        if symbol.strip()
+    ]
+
     return {
         "name": "options-raw-fetch-spx",
         "job_type": JOB_TYPE_SCHEDULED,
@@ -47,7 +51,7 @@ def _default_options_job(settings: Settings) -> dict[str, Any]:
             "expression": "*/1 8-17 * * 1-5",
         },
         "payload": {
-            "symbols": ["SPX"],
+            "symbols": configured_symbols,
             "market_window_only": True,
             "market_window": {
                 "timezone": "America/New_York",
@@ -151,8 +155,11 @@ class BulkWorker:
             self.jobs_collection.update_one(
                 {"name": default_job["name"]},
                 {
-                    "$setOnInsert": default_job,
+                    "$setOnInsert": {
+                        "created_at": default_job["created_at"],
+                    },
                     "$set": {
+                        "name": default_job["name"],
                         "job_type": default_job["job_type"],
                         "kind": default_job["kind"],
                         "enabled": default_job["enabled"],

@@ -110,8 +110,9 @@
     };
 
     function buildSeriesUrl() {
+      var host = window.location.hostname || "localhost";
       var baseUrl = window.location.protocol === "file:" || window.location.port === "8081"
-        ? "http://localhost:8000/v1/market/series"
+        ? (window.location.protocol + "//" + host + ":8080/api/v1/market/series")
         : "/api/v1/market/series";
       var params = new URLSearchParams();
       var rangeWindow = getRangeWindow();
@@ -139,8 +140,9 @@
     }
 
     function buildFundamentalsUrl(symbol, mode) {
+      var host = window.location.hostname || "localhost";
       var baseUrl = window.location.protocol === "file:" || window.location.port === "8081"
-        ? "http://localhost:8000/v1/market/fundamentals"
+        ? (window.location.protocol + "//" + host + ":8080/api/v1/market/fundamentals")
         : "/api/v1/market/fundamentals";
       var params = new URLSearchParams();
 

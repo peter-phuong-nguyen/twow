@@ -1,6 +1,7 @@
 import asyncio
 import math
 import random
+import re
 import statistics
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -43,6 +44,7 @@ app.add_middleware(
 _FUNDAMENTALS_CACHE: dict[str, tuple[datetime, list[MetricGroup]]] = {}
 _FUNDAMENTALS_CACHE_TTL_SECONDS = 300
 _EDT_TZ = ZoneInfo("America/New_York")
+_OCC_SYMBOL_RE = re.compile(r"^([A-Z0-9]+)(\d{6})([CP])(\d{8})$")
 
 
 def _has_alpaca_credentials() -> bool:
@@ -173,6 +175,18 @@ def _raw_collection_name_for_date(date_value: str | None) -> str:
         parsed = datetime.now(_EDT_TZ)
 
     return f"raw_options_{parsed.strftime('%Y_%m_%d')}"
+
+
+def _raw_underlying_from_symbol(value: str) -> str:
+    text = str(value or "").strip().upper()
+    if not text:
+        return ""
+
+    match = _OCC_SYMBOL_RE.match(text)
+    if match:
+        return str(match.group(1) or "")
+
+    return text
 
 
 def _serialize_raw_option_item(doc: dict) -> RawOptionItem:
@@ -992,11 +1006,28 @@ async def market_raw_option_symbols(
     try:
         db = mongo[settings.mongodb_database]
         if collection_name not in db.list_collection_names():
-            fallback = sorted({value.strip().upper() for value in settings.options_cron_symbols.split(",") if value.strip()})
+            fallback = sorted(
+                {
+                    _raw_underlying_from_symbol(value)
+                    for value in settings.options_cron_symbols.split(",")
+                    if _raw_underlying_from_symbol(value)
+                }
+            )
             return RawOptionSymbolsResponse(collection=collection_name, symbols=fallback)
 
         symbols = db[collection_name].distinct("underlying_symbol")
         normalized = sorted({str(symbol).strip().upper() for symbol in symbols if str(symbol).strip()})
+
+        if not normalized:
+            option_symbols = db[collection_name].distinct("option_symbol")
+            normalized = sorted(
+                {
+                    _raw_underlying_from_symbol(symbol)
+                    for symbol in option_symbols
+                    if _raw_underlying_from_symbol(symbol)
+                }
+            )
+
         return RawOptionSymbolsResponse(collection=collection_name, symbols=normalized)
     finally:
         mongo.close()
@@ -1023,10 +1054,17 @@ async def market_raw_options(
                 items=[],
             )
 
+        query = {
+            "$or": [
+                {"underlying_symbol": upper_symbol},
+                {"option_symbol": {"$regex": f"^{re.escape(upper_symbol)}"}},
+            ]
+        }
+
         cursor = (
             db[collection_name]
             .find(
-                {"underlying_symbol": upper_symbol},
+                query,
                 {
                     "option_symbol": 1,
                     "underlying_symbol": 1,

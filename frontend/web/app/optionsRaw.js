@@ -67,16 +67,17 @@
     };
 
     vm.formatEt = function formatEt(value, mode) {
-      var date = new Date(value);
+      var normalizedValue = normalizeTimestamp(value);
+      var date = new Date(normalizedValue);
       var parts;
       var map = {};
 
-      if (!value) {
+      if (!normalizedValue) {
         return "-";
       }
 
       if (Number.isNaN(date.getTime())) {
-        return String(value);
+        return "-";
       }
 
       parts = new Intl.DateTimeFormat("en-US", {
@@ -108,6 +109,29 @@
 
       return map.year + "-" + map.month + "-" + map.day + " " + map.hour + ":" + map.minute + ":" + (map.second || "00") + " ET";
     };
+
+    function normalizeTimestamp(value) {
+      var text = String(value || "").trim();
+      var match;
+      var hasTimezone;
+
+      if (!text) {
+        return "";
+      }
+
+      hasTimezone = /([zZ]|[+-]\d{2}:\d{2})$/.test(text);
+      if (/^\d{4}-\d{2}-\d{2}T/.test(text) && !hasTimezone) {
+        text += "Z";
+      }
+
+      // Normalize nanosecond precision to millisecond precision for cross-browser parsing.
+      match = text.match(/^(.*\.)(\d+)(Z|[+-]\d{2}:\d{2})$/i);
+      if (match) {
+        return match[1] + match[2].slice(0, 3).padEnd(3, "0") + match[3];
+      }
+
+      return text;
+    }
 
     vm.loadRawOptions = function loadRawOptions(forceSymbolsRefresh) {
       var loadToken;
@@ -218,6 +242,8 @@
           vm.rawOptions.updatedAt = payload.updated_at || "";
           vm.rawOptions.allItems = (payload.items || []).map(function (item) {
             var parsed = parseOptionSymbol(item.option_symbol, vm.rawOptions.date);
+            var tradeTimestamp = item.fetched_at || "";
+            var displayTimestamp = tradeTimestamp;
             var size = pickFirstFiniteNumber([
               item.trade_size,
               item.tradeSize,
@@ -248,6 +274,8 @@
             return {
               optionSymbol: item.option_symbol || "",
               fetchedAt: item.fetched_at || "",
+              tradeTimestamp: tradeTimestamp,
+              displayTimestamp: displayTimestamp,
               tradeSize: size,
               minuteTimestamp: item.minute_timestamp,
               dayTimestamp: item.day_timestamp,
@@ -280,7 +308,10 @@
         }
 
           vm.rawOptions.allItems.sort(function (a, b) {
-            return new Date(b.fetchedAt).getTime() - new Date(a.fetchedAt).getTime();
+            var bTime = new Date(b.displayTimestamp || b.fetchedAt || "").getTime();
+            var aTime = new Date(a.displayTimestamp || a.fetchedAt || "").getTime();
+
+            return bTime - aTime;
           });
 
           applyRawFilters();
@@ -470,8 +501,9 @@
     }
 
     function buildSymbolsUrl() {
+      var host = window.location.hostname || "localhost";
       var baseUrl = window.location.protocol === "file:" || window.location.port === "8081"
-        ? "http://localhost:8000/v1/market/options-raw/symbols"
+        ? (window.location.protocol + "//" + host + ":8080/api/v1/market/options-raw/symbols")
         : "/api/v1/market/options-raw/symbols";
       var params = new URLSearchParams();
       var mode = vm.rawOptions.streamEnabled ? "live" : "stop";
@@ -485,8 +517,9 @@
     }
 
     function buildRowsUrl(symbol) {
+      var host = window.location.hostname || "localhost";
       var baseUrl = window.location.protocol === "file:" || window.location.port === "8081"
-        ? "http://localhost:8000/v1/market/options-raw"
+        ? (window.location.protocol + "//" + host + ":8080/api/v1/market/options-raw")
         : "/api/v1/market/options-raw";
       var params = new URLSearchParams();
       var mode = vm.rawOptions.streamEnabled ? "live" : "stop";

@@ -139,8 +139,9 @@
     };
 
     function buildOptionsFlowUrl(symbol) {
+      var host = window.location.hostname || "localhost";
       var baseUrl = window.location.protocol === "file:" || window.location.port === "8081"
-        ? "http://localhost:8000/v1/market/options-flow"
+        ? (window.location.protocol + "//" + host + ":8080/api/v1/market/options-flow")
         : "/api/v1/market/options-flow";
       var params = new URLSearchParams();
 

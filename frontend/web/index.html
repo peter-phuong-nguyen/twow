@@ -285,7 +285,7 @@
 
           <div class="raw-tape-list">
             <article class="raw-tape-row" ng-repeat="row in vm.rawOptions.items track by row.optionSymbol + row.fetchedAt + $index">
-              <div class="raw-tape-time">{{ vm.formatEt(row.fetchedAt, 'clock') }}</div>
+              <div class="raw-tape-time">{{ vm.formatEt(row.tradeTimestamp || row.fetchedAt, 'clock') }}</div>
               <div class="raw-tape-contract">
                 <span class="side-pill" ng-class="row.sideClass">{{ row.sideFlag }}</span>
                 <div>
@@ -452,9 +452,9 @@
     <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
     <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular-route.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script src="./app/fundamentals.js"></script>
-    <script src="./app/gex.js"></script>
-    <script src="./app/optionsRaw.js?v=20260728b"></script>
+    <script src="./app/fundamentals.js?v=20260729a"></script>
+    <script src="./app/gex.js?v=20260729a"></script>
+    <script src="./app/optionsRaw.js?v=20260729a"></script>
     <script src="./app/routes.js"></script>
   </body>
 </html>
